@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "373554809919",
+    "project_id": "bibliogames-d8da6",
+    "storage_bucket": "bibliogames-d8da6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:373554809919:android:6c329600807945be03bc8a",
+        "android_client_info": {
+          "package_name": "com.bibliogames.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkGwZfrOOkER102grD-vNfdiSXO_JWmoM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
