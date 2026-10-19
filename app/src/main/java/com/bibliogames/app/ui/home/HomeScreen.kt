@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ fun HomeScreen(
         ) {
             // PENDIENTE: sustituir por un LazyVerticalGrid con las carátulas de los juegos.
             Text("Pantalla de inicio (pendiente). Juegos cargados: ${uiState.games.size}")
+            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             // Botón temporal para probar la navegación con parámetro.
             Button(onClick = { onGameClick(3498) }) {
