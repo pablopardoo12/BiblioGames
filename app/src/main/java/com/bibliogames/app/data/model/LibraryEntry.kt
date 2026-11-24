@@ -13,6 +13,8 @@ data class LibraryEntry(
     val gameId: Int = 0,
     val gameName: String = "",
     val imageUrl: String? = null,
+    /** Géneros del juego (de RAWG). Los usa la pantalla de estadísticas. */
+    val genres: List<String> = emptyList(),
     val status: PlayStatus = PlayStatus.PENDING,
     val rating: Float? = null,
     val review: String = "",
