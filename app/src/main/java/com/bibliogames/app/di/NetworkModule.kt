@@ -11,6 +11,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 /** Configuración de red: Retrofit + OkHttp + kotlinx.serialization para la API de RAWG. */
@@ -28,13 +29,16 @@ object NetworkModule {
     }
 
     /**
-     * Añade la API key (leída de local.properties a través de BuildConfig)
-     * como parámetro "key" a todas las peticiones, así no hay que repetirla
-     * en cada endpoint ni subirla al repositorio.
+     * Cliente HTTP:
+     * - Espera hasta 30 segundos a RAWG (por defecto son 10, y RAWG a veces tarda más).
+     * - Añade la API key (leída de local.properties a través de BuildConfig)
+     *   como parámetro "key" a todas las peticiones.
      */
     @Provides
     @Singleton
     fun provideOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val original = chain.request()
             val urlWithKey = original.url.newBuilder()
