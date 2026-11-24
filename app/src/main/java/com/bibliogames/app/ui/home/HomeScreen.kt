@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,6 +38,9 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Sirve para abrir enlaces en el navegador del móvil
+    val uriHandler = LocalUriHandler.current
 
     // Esconde el teclado y lanza la búsqueda (se usa en el botón y en la lupa del teclado)
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -98,11 +102,21 @@ fun HomeScreen(
                     columns = GridCells.Adaptive(minSize = 150.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    // Ocupa el espacio que sobra, pero deja sitio al aviso de abajo
+                    modifier = Modifier.weight(1f),
                 ) {
                     items(uiState.games) { game ->
                         GameCard(game = game, onClick = { onGameClick(game.id) })
                     }
                 }
+            }
+
+            // Atribución obligatoria del plan gratuito de la API de RAWG
+            TextButton(
+                onClick = { uriHandler.openUri("https://rawg.io") },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text("Datos proporcionados por RAWG")
             }
         }
     }
