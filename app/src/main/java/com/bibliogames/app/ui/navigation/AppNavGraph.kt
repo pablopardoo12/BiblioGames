@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bibliogames.app.ui.detail.DetailScreen
 import com.bibliogames.app.ui.home.HomeScreen
+import com.bibliogames.app.ui.library.LibraryScreen
 import com.bibliogames.app.ui.login.LoginScreen
 import com.bibliogames.app.ui.profile.ProfileScreen
 import com.bibliogames.app.ui.register.RegisterScreen
@@ -51,6 +52,7 @@ fun AppNavGraph(
                 onGameClick = { gameId -> navController.navigate(Detail(gameId)) },
                 onProfileClick = { navController.navigate(Profile) },
                 onStatsClick = { navController.navigate(Stats) },
+                onLibraryClick = { navController.navigate(Library) },
             )
         }
 
@@ -72,6 +74,13 @@ fun AppNavGraph(
 
         composable<Stats> {
             StatsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Library> {
+            LibraryScreen(
+                onBack = { navController.popBackStack() },
+                onGameClick = { gameId -> navController.navigate(Detail(gameId)) },
+            )
         }
     }
 }
