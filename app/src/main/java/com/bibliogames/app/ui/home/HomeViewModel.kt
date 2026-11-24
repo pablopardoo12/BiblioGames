@@ -19,10 +19,6 @@ data class HomeUiState(
     val error: String? = null,
 )
 
-/**
- * PENDIENTE (persona encargada del inicio): cargar juegos con
- * gameRepository.getGames() en el init y gestionar búsqueda y errores.
- */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val gameRepository: GameRepository,
@@ -35,10 +31,12 @@ class HomeViewModel @Inject constructor(
         loadGames()
     }
 
+    // Carga los juegos de RAWG. Si hay texto en el buscador, filtra por nombre;
+    // si está vacío, devuelve los juegos populares.
     fun loadGames() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            gameRepository.getGames()
+            gameRepository.getGames(search = _uiState.value.searchQuery)
                 .onSuccess { games ->
                     _uiState.update { it.copy(isLoading = false, games = games) }
                 }
@@ -46,5 +44,16 @@ class HomeViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = false, error = e.message ?: "Error al cargar los juegos") }
                 }
         }
+    }
+
+    // Guarda en el estado lo que el usuario escribe en el buscador.
+    fun onSearchQueryChange(value: String) {
+        _uiState.update { it.copy(searchQuery = value) }
+    }
+
+    // Borra la búsqueda y vuelve a cargar los juegos populares.
+    fun clearSearch() {
+        _uiState.update { it.copy(searchQuery = "") }
+        loadGames()
     }
 }
