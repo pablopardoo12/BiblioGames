@@ -36,6 +36,7 @@ fun HomeScreen(
     onGameClick: (Int) -> Unit,
     onProfileClick: () -> Unit,
     onStatsClick: () -> Unit,
+    onLibraryClick: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +61,7 @@ fun HomeScreen(
         ) {
             // Botones de perfil y estadísticas
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onLibraryClick) { Text("Mi biblioteca") }
                 OutlinedButton(onClick = onProfileClick) { Text("Perfil") }
                 OutlinedButton(onClick = onStatsClick) { Text("Estadísticas") }
             }

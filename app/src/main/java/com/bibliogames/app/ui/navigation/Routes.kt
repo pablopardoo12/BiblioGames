@@ -26,3 +26,6 @@ data object Profile
 
 @Serializable
 data object Stats
+
+@Serializable
+data object Library
