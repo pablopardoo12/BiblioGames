@@ -63,7 +63,10 @@ fun StatsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (uiState.isDemo) DemoBanner()
+            uiState.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+                return@Column
+            }
 
             SummaryRow(uiState)
 
@@ -93,22 +96,6 @@ fun StatsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DemoBanner() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        ),
-    ) {
-        Text(
-            text = "Datos de ejemplo. Añade juegos a tu biblioteca para ver tus estadísticas reales.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(12.dp),
-        )
     }
 }
 
