@@ -88,7 +88,7 @@ class FirestoreLibraryRepository @Inject constructor(
     override suspend fun saveEntry(entry: LibraryEntry): Result<Unit> = runCatching {
         val collection = libraryCollection() ?: error("No hay sesión iniciada")
         val toSave = entry.copy(updatedAt = System.currentTimeMillis())
-        collection.document(entry.gameId.toString()).set(toSave).await()
+        collection.document(entry.gameId.toString()).set(toSave, com.google.firebase.firestore.SetOptions.merge()).await()
         Unit
     }
 
