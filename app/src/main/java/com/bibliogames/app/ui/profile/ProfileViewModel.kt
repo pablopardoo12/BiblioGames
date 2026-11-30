@@ -83,6 +83,22 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /** Recarga el perfil sin mostrar "Cargando" (por ejemplo, al volver de Configuración). */
+    fun refreshProfile() {
+        val id = uid ?: return
+        if (state.value.profileLoading || state.value.saving) return
+        viewModelScope.launch {
+            try {
+                val profile = profiles.load(id, fallbackName)
+                state.update { it.copy(profile = profile, profileError = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Si falla, se mantiene el perfil que ya se estaba mostrando.
+            }
+        }
+    }
+
     private fun observeLibrary() {
         state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
@@ -165,5 +181,4 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun logout() = authRepository.logout()
 }

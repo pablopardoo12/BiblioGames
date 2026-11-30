@@ -11,10 +11,14 @@ import javax.inject.Inject
 interface AuthRepository {
     val currentUserId: String?
     val currentUserName: String?
+    val currentUserEmail: String?
     val isLoggedIn: Boolean get() = currentUserId != null
 
     suspend fun login(email: String, password: String): Result<Unit>
     suspend fun register(name: String, email: String, password: String): Result<Unit>
+
+    /** Envía al correo del usuario un enlace de Firebase para elegir una contraseña nueva. */
+    suspend fun sendPasswordReset(): Result<Unit>
     fun logout()
 }
 
@@ -29,6 +33,9 @@ class FirebaseAuthRepository @Inject constructor(
 
     override val currentUserName: String?
         get() = auth.currentUser?.displayName
+
+    override val currentUserEmail: String?
+        get() = auth.currentUser?.email
 
     override suspend fun login(email: String, password: String): Result<Unit> = runCatching {
         auth.signInWithEmailAndPassword(email, password).await()
@@ -55,6 +62,12 @@ class FirebaseAuthRepository @Inject constructor(
                 .await()
             Unit
         }
+
+    override suspend fun sendPasswordReset(): Result<Unit> = runCatching {
+        val email = auth.currentUser?.email ?: error("No hay ningún usuario con la sesión iniciada")
+        auth.sendPasswordResetEmail(email).await()
+        Unit
+    }
 
     override fun logout() {
         auth.signOut()

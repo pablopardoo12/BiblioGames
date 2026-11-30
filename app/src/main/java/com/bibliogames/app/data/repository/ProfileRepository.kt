@@ -5,10 +5,21 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
+/** Pronombres que el usuario puede mostrar en su perfil. Se guardan en Firestore por su nombre. */
+enum class Pronouns(val label: String) {
+    NONE("Sin especificar"),
+    HE("Él"),
+    SHE("Ella"),
+    THEY("Elle"),
+}
+
 data class UserProfile(
     val name: String,
     val bio: String = "",
     val favoriteIds: List<Int> = emptyList(),
+    val location: String = "",
+    val website: String = "",
+    val pronouns: Pronouns = Pronouns.NONE,
 )
 
 class ProfileRepository @Inject constructor(private val firestore: FirebaseFirestore) {
@@ -18,8 +29,15 @@ class ProfileRepository @Inject constructor(private val firestore: FirebaseFires
         val snapshot = document(uid).get().await()
         val ids = (snapshot.get("favoriteIds") as? List<*>).orEmpty()
             .mapNotNull { (it as? Number)?.toInt() }.distinct().take(4)
-        return UserProfile(snapshot.getString("name")?.trim().orEmpty().ifBlank { fallbackName },
-            snapshot.getString("bio").orEmpty(), ids)
+        val pronouns = Pronouns.entries.find { it.name == snapshot.getString("pronouns") } ?: Pronouns.NONE
+        return UserProfile(
+            name = snapshot.getString("name")?.trim().orEmpty().ifBlank { fallbackName },
+            bio = snapshot.getString("bio").orEmpty(),
+            favoriteIds = ids,
+            location = snapshot.getString("location").orEmpty(),
+            website = snapshot.getString("website").orEmpty(),
+            pronouns = pronouns,
+        )
     }
 
     suspend fun saveIdentity(uid: String, name: String, bio: String) {
@@ -28,5 +46,19 @@ class ProfileRepository @Inject constructor(private val firestore: FirebaseFires
 
     suspend fun saveFavorites(uid: String, ids: List<Int>) {
         document(uid).set(mapOf("favoriteIds" to ids), SetOptions.merge()).await()
+    }
+
+    /** Guarda los datos del perfil que se editan en Configuración. merge() no toca el resto de campos. */
+    suspend fun saveSettings(uid: String, profile: UserProfile) {
+        document(uid).set(
+            mapOf(
+                "name" to profile.name,
+                "bio" to profile.bio,
+                "location" to profile.location,
+                "website" to profile.website,
+                "pronouns" to profile.pronouns.name,
+            ),
+            SetOptions.merge(),
+        ).await()
     }
 }

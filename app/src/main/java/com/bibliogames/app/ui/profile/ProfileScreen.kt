@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,16 +42,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
+import com.bibliogames.app.R
 import com.bibliogames.app.data.model.LibraryEntry
 import com.bibliogames.app.data.model.PlayStatus
+import com.bibliogames.app.data.repository.Pronouns
 import com.bibliogames.app.ui.components.ScreenScaffold
 import java.text.DateFormat
 import java.util.Date
@@ -57,11 +63,17 @@ import java.util.Date
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
-    onLogout: () -> Unit,
+    onSettingsClick: () -> Unit,
     onGameClick: (Int) -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Al volver de Configuración (u otra pantalla) se recarga el perfil por si ha cambiado.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshProfile()
+        onPauseOrDispose { }
+    }
 
     var photoMenu by rememberSaveable { mutableStateOf(false) }
     var reviewsOnly by rememberSaveable { mutableStateOf(false) }
@@ -116,7 +128,15 @@ fun ProfileScreen(
         ProfileEditorScreen(uiState, viewModel)
         return
     }
-    ScreenScaffold(title = "Perfil", onBack = onBack) { padding ->
+    ScreenScaffold(
+        title = "Perfil",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = onSettingsClick) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = "Configuración")
+            }
+        },
+    ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = profileList,
@@ -187,12 +207,6 @@ fun ProfileScreen(
                         }
                     }
                 }
-                item {
-                    TextButton(onClick = {
-                        viewModel.logout()
-                        onLogout()
-                    }) { Text("Cerrar sesión") }
-                }
             }
         }
     }
@@ -223,9 +237,21 @@ private fun ProfileHeader(state: ProfileUiState, onEdit: () -> Unit, onPhoto: ()
                     }
                 }
             }
-            Text(userName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Column {
+                Text(userName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (state.profile.pronouns != Pronouns.NONE) {
+                    Text(state.profile.pronouns.label, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         if (state.profile.bio.isNotBlank()) Text(state.profile.bio, style = MaterialTheme.typography.bodyMedium)
+        // Ubicación y web, si el usuario las ha rellenado en Configuración.
+        val details = listOf(state.profile.location, state.profile.website).filter { it.isNotBlank() }
+        if (details.isNotEmpty()) {
+            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onEdit, enabled = !state.profileLoading && !state.profileError && !state.saving) { Text("Editar perfil") }
             TextButton(onClick = onPhoto, enabled = !state.photoBusy) { Text(if (state.photoBusy) "Guardando…" else "Cambiar foto") }
