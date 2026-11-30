@@ -63,6 +63,7 @@ fun AppNavGraph(
 
         composable<Profile> {
             ProfileScreen(
+                onGameClick = { gameId -> navController.navigate(Detail(gameId)) },
                 onBack = { navController.popBackStack() },
                 onLogout = {
                     navController.navigate(Login) {
