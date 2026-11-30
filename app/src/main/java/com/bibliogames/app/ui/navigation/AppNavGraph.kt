@@ -11,10 +11,11 @@ import com.bibliogames.app.ui.library.LibraryScreen
 import com.bibliogames.app.ui.login.LoginScreen
 import com.bibliogames.app.ui.profile.ProfileScreen
 import com.bibliogames.app.ui.register.RegisterScreen
+import com.bibliogames.app.ui.settings.SettingsScreen
 import com.bibliogames.app.ui.stats.StatsScreen
 
 /**
- * Grafo de navegación con los seis destinos de la app.
+ * Grafo de navegación con los destinos de la app.
  * Las pantallas no conocen el NavController: reciben lambdas (onBack, onGameClick...)
  * y es aquí donde se decide a dónde se navega. Así cada pantalla es independiente.
  */
@@ -65,7 +66,15 @@ fun AppNavGraph(
             ProfileScreen(
                 onGameClick = { gameId -> navController.navigate(Detail(gameId)) },
                 onBack = { navController.popBackStack() },
+                onSettingsClick = { navController.navigate(Settings) },
+            )
+        }
+
+        composable<Settings> {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
                 onLogout = {
+                    // Al cerrar sesión se vacía toda la pila: "Atrás" no puede volver a pantallas privadas.
                     navController.navigate(Login) {
                         popUpTo(navController.graph.id) { inclusive = true }
                     }

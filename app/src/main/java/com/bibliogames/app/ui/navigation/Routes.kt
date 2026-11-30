@@ -29,3 +29,7 @@ data object Stats
 
 @Serializable
 data object Library
+
+/** Configuración de la cuenta y de la app. Se abre desde el engranaje del perfil. */
+@Serializable
+data object Settings
