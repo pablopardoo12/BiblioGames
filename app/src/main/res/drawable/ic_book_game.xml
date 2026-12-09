@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="@color/arctic_logo"
+        android:fillType="evenOdd"
+        android:pathData="M2,6 Q8,4 15,8 L15,26 Q9,22 2,23 Z M17,8 Q24,4 30,6 L30,23 Q23,22 17,26 Z M5,12 H7 V10 H9 V12 H11 V14 H9 V16 H7 V14 H5 Z M21,14 a1.6,1.6 0,1 0,3.2 0 a1.6,1.6 0,1 0,-3.2 0 M25,10 a1.6,1.6 0,1 0,3.2 0 a1.6,1.6 0,1 0,-3.2 0" />
+</vector>

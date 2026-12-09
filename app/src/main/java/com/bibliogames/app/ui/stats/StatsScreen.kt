@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,29 +28,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import com.bibliogames.app.R
 import com.bibliogames.app.data.model.LibraryEntry
+import com.bibliogames.app.ui.components.CatalogMessage
+import com.bibliogames.app.ui.components.GameCover
+import com.bibliogames.app.ui.components.LoadingMessage
 import com.bibliogames.app.ui.components.ScreenScaffold
 import java.util.Locale
 
 @Composable
 fun StatsScreen(
-    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ScreenScaffold(title = "Estadísticas", onBack = onBack) { padding ->
+    ScreenScaffold(title = "Estadísticas", bottomBar = bottomBar) { padding ->
         if (uiState.isLoading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                LoadingMessage("Cargando estadísticas…")
             }
             return@ScreenScaffold
         }
@@ -72,7 +77,7 @@ fun StatsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 uiState.error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    CatalogMessage(it, R.drawable.ic_stats, error = true)
                     return@Column
                 }
 
@@ -80,7 +85,7 @@ fun StatsScreen(
 
                 SectionCard(title = "Juegos por género") {
                     if (uiState.gamesByGenre.isEmpty()) {
-                        EmptyText("Todavía no hay géneros que mostrar")
+                        CatalogMessage("Añade juegos a tu biblioteca para ver sus géneros.", R.drawable.ic_library)
                     } else {
                         GenreBarChart(uiState.gamesByGenre)
                     }
@@ -88,7 +93,7 @@ fun StatsScreen(
 
                 SectionCard(title = "Distribución de notas") {
                     if (uiState.ratingDistribution.values.all { it == 0 }) {
-                        EmptyText("Puntúa algún juego para ver tus notas")
+                        CatalogMessage("Puntúa algún juego para ver tus notas.", R.drawable.ic_star)
                     } else {
                         RatingBarChart(uiState.ratingDistribution)
                     }
@@ -112,11 +117,12 @@ fun StatsScreen(
 private fun SummaryRow(state: StatsUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Juegos", state.totalGames.toString(), Modifier.weight(1f))
+            StatTile("Juegos", state.totalGames.toString(), Modifier.weight(1f), featured = true)
             StatTile(
                 label = "Nota media",
                 value = state.averageRating?.let { String.format(Locale.US, "%.1f ★", it) } ?: "–",
                 modifier = Modifier.weight(1f),
+                featured = true,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,19 +134,22 @@ private fun SummaryRow(state: StatsUiState) {
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
+private fun StatTile(label: String, value: String, modifier: Modifier, featured: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Card(modifier = modifier.semantics(mergeDescendants = true) {}, colors = CardDefaults.cardColors(
+        containerColor = if (featured) colors.primaryContainer else colors.surface,
+    )) {
         Column(Modifier.padding(12.dp)) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (featured) colors.onPrimaryContainer else colors.primary,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant,
             )
         }
     }
@@ -151,14 +160,10 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            HorizontalDivider()
             content()
         }
     }
-}
-
-@Composable
-private fun EmptyText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Gráfico de barras horizontales dibujado con Canvas: una barra por género. */
@@ -170,18 +175,18 @@ private fun GenreBarChart(data: Map<String, Int>) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         data.forEach { (genre, count) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = genre,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(88.dp),
+                    modifier = Modifier.weight(0.65f),
                 )
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
-                        .height(18.dp),
+                        .height(12.dp),
                 ) {
                     val radius = CornerRadius(size.height / 2, size.height / 2)
                     drawRoundRect(color = trackColor, size = size, cornerRadius = radius)
@@ -195,7 +200,7 @@ private fun GenreBarChart(data: Map<String, Int>) {
                     text = count.toString(),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 8.dp).width(20.dp),
+                    modifier = Modifier.padding(start = 8.dp).widthIn(min = 20.dp),
                 )
             }
         }
@@ -209,7 +214,8 @@ private fun RatingBarChart(data: Map<Int, Int>) {
     val barColor = MaterialTheme.colorScheme.tertiary
     val baseColor = MaterialTheme.colorScheme.outlineVariant
 
-    Column {
+    val description = (1..5).joinToString(". ") { "$it de 5 estrellas, ${data[it] ?: 0} juegos" }
+    Column(Modifier.clearAndSetSemantics { contentDescription = description }) {
         Row(Modifier.fillMaxWidth()) {
             (1..5).forEach { stars ->
                 Text(
@@ -271,14 +277,7 @@ private fun TopRatedRow(position: Int, entry: LibraryEntry) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.width(24.dp),
         )
-        AsyncImage(
-            model = entry.imageUrl,
-            contentDescription = entry.gameName,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(width = 64.dp, height = 40.dp)
-                .clip(RoundedCornerShape(6.dp)),
-        )
+        GameCover(entry.imageUrl, Modifier.size(64.dp, 44.dp).clip(MaterialTheme.shapes.small))
         Text(
             text = entry.gameName,
             style = MaterialTheme.typography.bodyMedium,

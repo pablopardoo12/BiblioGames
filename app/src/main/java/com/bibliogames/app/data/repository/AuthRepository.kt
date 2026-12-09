@@ -1,9 +1,9 @@
 package com.bibliogames.app.data.repository
 
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
@@ -25,7 +25,7 @@ interface AuthRepository {
 /** Implementación con Firebase Authentication + documento del usuario en Firestore. */
 class FirebaseAuthRepository @Inject constructor(
     private val auth: FirebaseAuth,
-    private val firestore: FirebaseFirestore,
+    private val profiles: ProfileRepository,
 ) : AuthRepository {
 
     override val currentUserId: String?
@@ -51,15 +51,12 @@ class FirebaseAuthRepository @Inject constructor(
                 UserProfileChangeRequest.Builder().setDisplayName(name).build()
             ).await()
 
-            firestore.collection("users").document(user.uid)
-                .set(
-                    mapOf(
-                        "name" to name,
-                        "email" to email,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                    )
-                )
-                .await()
+            try {
+                profiles.createIfMissing(user.uid, name)
+            } catch (e: FirebaseFirestoreException) {
+                // Auth ya creó la cuenta. La próxima lectura del perfil reintentará su creación.
+                Log.w("FirebaseAuthRepository", "Creación del perfil pendiente en Firestore (${e.code})")
+            }
             Unit
         }
 

@@ -11,34 +11,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import com.bibliogames.app.R
 import com.bibliogames.app.data.model.Game
 import com.bibliogames.app.data.model.PlayStatus
+import com.bibliogames.app.ui.components.CatalogMessage
+import com.bibliogames.app.ui.components.GameCover
+import com.bibliogames.app.ui.components.LoadingMessage
 import com.bibliogames.app.ui.components.ScreenScaffold
+import com.bibliogames.app.ui.components.label
 
 @Composable
 fun DetailScreen(
@@ -64,7 +68,7 @@ fun DetailScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    LoadingMessage("Cargando ficha…")
                 }
             }
 
@@ -78,16 +82,8 @@ fun DetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = uiState.error ?: "Error desconocido",
-                        color = MaterialTheme.colorScheme.error
-                    )
-
-                    Button(
-                        onClick = { viewModel.loadGame() }
-                    ) {
-                        Text("Reintentar")
-                    }
+                    CatalogMessage(uiState.error ?: "No se pudo cargar la ficha.",
+                        R.drawable.ic_book_game, onRetry = viewModel::loadGame, error = true)
                 }
             }
 
@@ -96,6 +92,11 @@ fun DetailScreen(
             // - Menos de 600 dp (móvil en vertical): todo en una columna.
             // - 600 dp o más (móvil en horizontal o tablet): dos columnas.
             game != null -> {
+                // El borrador pertenece al juego aunque la ficha cambie de columna al girar.
+                val infoState = rememberSaveableStateHolder()
+                val info: @Composable () -> Unit = {
+                    infoState.SaveableStateProvider(game.id) { GameInfo(game, uiState, viewModel::save) }
+                }
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -112,7 +113,7 @@ fun DetailScreen(
                         ) {
                             GameHeader(game)
                             HorizontalDivider()
-                            GameInfo(game, uiState, viewModel::save)
+                            info()
                         }
                     } else {
                         // Pantalla ancha: imagen a la izquierda, información a la derecha.
@@ -137,7 +138,7 @@ fun DetailScreen(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                GameInfo(game, uiState, viewModel::save)
+                                info()
                             }
                         }
                     }
@@ -151,7 +152,7 @@ fun DetailScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No hay información disponible")
+                    CatalogMessage("No hay información disponible para este juego.", R.drawable.ic_book_game)
                 }
             }
         }
@@ -161,18 +162,8 @@ fun DetailScreen(
 /** Imagen, nombre y puntuación de RAWG del videojuego. */
 @Composable
 private fun GameHeader(game: Game) {
-    // Imagen del videojuego.
-    AsyncImage(
-        model = game.imageUrl,
-        contentDescription = game.name,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(12.dp))
-    )
+    GameCover(game.imageUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
 
-    // Nombre del videojuego.
     Text(
         text = game.name,
         style = MaterialTheme.typography.headlineMedium
@@ -182,7 +173,7 @@ private fun GameHeader(game: Game) {
     Text(
         text = game.rating?.let { "RAWG · ★ $it / 5" }
             ?: "Sin puntuación",
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary
     )
 }
@@ -194,45 +185,19 @@ private fun GameInfo(
     state: DetailUiState,
     save: (PlayStatus, Float?, String) -> Unit,
 ) {
-    LibraryEditor(state, save)
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LibraryEditor(state, save)
+        }
+    }
+    Text("Ficha técnica", style = MaterialTheme.typography.titleLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GameFact("Lanzamiento", game.released ?: "Desconocido")
+        GameFact("Géneros", game.genres.joinToString(", ").ifBlank { "No disponibles" })
+        GameFact("Plataformas", game.platforms.joinToString(", ").ifBlank { "No disponibles" })
+    }
     HorizontalDivider()
 
-    // Fecha de lanzamiento.
-    Text(
-        text = "Fecha de lanzamiento",
-        style = MaterialTheme.typography.titleMedium
-    )
-
-    Text(
-        text = game.released ?: "Desconocida",
-        style = MaterialTheme.typography.bodyMedium
-    )
-
-    // Géneros.
-    Text(
-        text = "Géneros",
-        style = MaterialTheme.typography.titleMedium
-    )
-
-    Text(
-        text = game.genres.joinToString(", ")
-            .ifBlank { "No disponibles" }
-    )
-
-    // Plataformas.
-    Text(
-        text = "Plataformas",
-        style = MaterialTheme.typography.titleMedium
-    )
-
-    Text(
-        text = game.platforms.joinToString(", ")
-            .ifBlank { "No disponibles" }
-    )
-
-    HorizontalDivider()
-
-    // Descripción del videojuego.
     Text(
         text = "Descripción",
         style = MaterialTheme.typography.titleLarge
@@ -243,6 +208,14 @@ private fun GameInfo(
             ?: "No hay descripción disponible.",
         style = MaterialTheme.typography.bodyMedium
     )
+}
+
+@Composable
+private fun GameFact(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable
@@ -261,25 +234,25 @@ private fun LibraryEditor(state: DetailUiState, save: (PlayStatus, Float?, Strin
     val rating = ratingEdit?.toFloat()?.takeIf { it > 0 } ?: entry?.rating?.takeIf { ratingEdit == null }
     val review = reviewEdit ?: entry?.review.orEmpty()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(PlayStatus.PLAYED to "Jugado", PlayStatus.PLAYING to "Jugando", PlayStatus.PENDING to "Pendiente")
-            .forEach { (value, label) ->
-                FilterChip(selected = status == value, onClick = { statusEdit = value },
-                    enabled = !state.saving, label = { Text(label) })
-            }
+        listOf(PlayStatus.PLAYED, PlayStatus.PLAYING, PlayStatus.PENDING).forEach { value ->
+            FilterChip(selected = status == value, onClick = { statusEdit = value },
+                enabled = !state.saving, label = { Text(value.label) })
+        }
     }
     Text(rating?.let { "Mi nota · ${it.toString().removeSuffix(".0")}/5" } ?: "Mi nota · Sin puntuar")
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         for (stars in 1..5) {
-            TextButton(onClick = { ratingEdit = stars }, enabled = !state.saving) {
+            IconButton(onClick = { ratingEdit = stars }, enabled = !state.saving) {
                 Text(if (stars <= (rating ?: 0f)) "★" else "☆",
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { contentDescription = "$stars de 5 estrellas" })
             }
         }
     }
     if (rating != null) TextButton(onClick = { ratingEdit = 0 }, enabled = !state.saving) { Text("Quitar nota") }
     OutlinedTextField(value = review, onValueChange = { reviewEdit = it },
-        enabled = !state.saving, label = { Text("Mi reseña") }, modifier = Modifier.fillMaxWidth())
-    Button(onClick = { save(status, rating, review) }, enabled = !state.saving) {
+        enabled = !state.saving, label = { Text("Mi reseña") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+    Button(onClick = { save(status, rating, review) }, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) {
         Text(if (state.saving) "Guardando…" else if (entry == null) "Añadir a mi biblioteca" else "Guardar cambios")
     }
     state.libraryMessage?.let { Text(it) }

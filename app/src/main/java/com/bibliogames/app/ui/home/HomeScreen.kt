@@ -2,41 +2,42 @@ package com.bibliogames.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bibliogames.app.R
+import com.bibliogames.app.ui.components.CatalogMessage
 import com.bibliogames.app.ui.components.GameCard
+import com.bibliogames.app.ui.components.LoadingMessage
 import com.bibliogames.app.ui.components.ScreenScaffold
 
 @Composable
 fun HomeScreen(
     onGameClick: (Int) -> Unit,
-    onProfileClick: () -> Unit,
-    onStatsClick: () -> Unit,
-    onLibraryClick: () -> Unit,
+    bottomBar: @Composable () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,87 +52,61 @@ fun HomeScreen(
         keyboardController?.hide()
     }
 
-    ScreenScaffold(title = "BiblioGames") { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
+    ScreenScaffold(
+        title = "BiblioGames",
+        bottomBar = bottomBar,
+        actions = {
+            TextButton(onClick = { uriHandler.openUri("https://rawg.io") }) { Text("Datos de RAWG") }
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 150.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Botones de perfil y estadísticas
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onLibraryClick) { Text("Mi biblioteca") }
-                OutlinedButton(onClick = onProfileClick) { Text("Perfil") }
-                OutlinedButton(onClick = onStatsClick) { Text("Estadísticas") }
-            }
-
-            // Buscador: campo de texto (con ✕ para borrar) y botón
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::onSearchQueryChange,
-                    label = { Text("Buscar juego") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { search() }),
-                    trailingIcon = {
-                        // La ✕ solo aparece si hay algo escrito
-                        if (uiState.searchQuery.isNotEmpty()) {
-                            TextButton(onClick = viewModel::clearSearch) {
-                                Text("✕")
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Explorar juegos", style = MaterialTheme.typography.headlineMedium)
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = viewModel::onSearchQueryChange,
+                        label = { Text("Buscar por título") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { search() }),
+                        leadingIcon = {
+                            IconButton(onClick = search) {
+                                Icon(painterResource(R.drawable.ic_search), contentDescription = "Buscar")
                             }
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = search) {
-                    Text("Buscar")
-                }
-            }
-
-            // Según el estado: cargando, error, sin resultados o la cuadrícula
-            val error = uiState.error
-            when {
-                uiState.isLoading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-                // Si falla la red: mensaje comprensible y botón para volver a intentarlo
-                error != null -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        "No se han podido cargar los juegos. Comprueba tu conexión.",
-                        color = MaterialTheme.colorScheme.error,
+                        },
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = viewModel::clearSearch) {
+                                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Borrar búsqueda")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(onClick = viewModel::loadGames) {
-                        Text("Reintentar")
-                    }
-                }
-                uiState.games.isEmpty() -> Text("No se han encontrado juegos")
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    // Ocupa el espacio que sobra, pero deja sitio al aviso de abajo
-                    modifier = Modifier.weight(1f),
-                ) {
-                    items(uiState.games) { game ->
-                        GameCard(game = game, onClick = { onGameClick(game.id) })
-                    }
                 }
             }
-
-            // Atribución obligatoria del plan gratuito de la API de RAWG
-            TextButton(
-                onClick = { uriHandler.openUri("https://rawg.io") },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) {
-                Text("Datos proporcionados por RAWG")
+            when {
+                uiState.isLoading -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    LoadingMessage("Cargando juegos…")
+                }
+                uiState.error != null -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    CatalogMessage("No se pudieron cargar los juegos. Comprueba tu conexión.",
+                        R.drawable.ic_search, onRetry = viewModel::loadGames, error = true)
+                }
+                uiState.games.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    CatalogMessage("Sin resultados. Prueba con otro título.", R.drawable.ic_search)
+                }
+                else -> items(uiState.games, key = { it.id }) { game ->
+                    GameCard(game = game, onClick = { onGameClick(game.id) })
+                }
             }
         }
     }
