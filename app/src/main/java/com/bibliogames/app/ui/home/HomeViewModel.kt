@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.bibliogames.app.data.model.Game
 import com.bibliogames.app.data.repository.GameRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +28,7 @@ class HomeViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private var searchJob: Job? = null
 
     init {
         loadGames()
@@ -34,15 +37,18 @@ class HomeViewModel @Inject constructor(
     // Carga los juegos de RAWG. Si hay texto en el buscador, filtra por nombre;
     // si está vacío, devuelve los juegos populares.
     fun loadGames() {
-        viewModelScope.launch {
+        searchJob?.cancel()
+        val query = _uiState.value.searchQuery
+        searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            gameRepository.getGames(search = _uiState.value.searchQuery)
-                .onSuccess { games ->
-                    _uiState.update { it.copy(isLoading = false, games = games) }
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Error al cargar los juegos") }
-                }
+            val result = gameRepository.getGames(search = query)
+            // El repositorio usa runCatching y puede devolver la cancelación como fallo.
+            ensureActive()
+            result.onSuccess { games ->
+                _uiState.update { it.copy(isLoading = false, games = games) }
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Error al cargar los juegos") }
+            }
         }
     }
 

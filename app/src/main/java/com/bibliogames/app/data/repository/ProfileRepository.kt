@@ -1,5 +1,8 @@
 package com.bibliogames.app.data.repository
 
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
@@ -22,20 +25,44 @@ data class UserProfile(
     val pronouns: Pronouns = Pronouns.NONE,
 )
 
-class ProfileRepository @Inject constructor(private val firestore: FirebaseFirestore) {
+class ProfileRepository @Inject constructor(
+    private val firestore: FirebaseFirestore,
+    private val auth: FirebaseAuth,
+) {
     private fun document(uid: String) = firestore.collection("users").document(uid)
 
     suspend fun load(uid: String, fallbackName: String): UserProfile {
         val snapshot = document(uid).get().await()
-        val ids = (snapshot.get("favoriteIds") as? List<*>).orEmpty()
+        return if (snapshot.exists()) snapshot.toProfile(fallbackName) else createIfMissing(uid, fallbackName)
+    }
+
+    internal suspend fun createIfMissing(uid: String, name: String): UserProfile {
+        val email = checkNotNull(auth.currentUser?.takeIf { it.uid == uid }?.email)
+        val ref = document(uid)
+        return firestore.runTransaction { transaction ->
+            val existing = transaction.get(ref)
+            if (existing.exists()) {
+                existing.toProfile(name)
+            } else {
+                transaction.set(
+                    ref,
+                    mapOf("name" to name, "email" to email, "createdAt" to FieldValue.serverTimestamp()),
+                )
+                UserProfile(name)
+            }
+        }.await()
+    }
+
+    private fun DocumentSnapshot.toProfile(fallbackName: String): UserProfile {
+        val ids = (get("favoriteIds") as? List<*>).orEmpty()
             .mapNotNull { (it as? Number)?.toInt() }.distinct().take(4)
-        val pronouns = Pronouns.entries.find { it.name == snapshot.getString("pronouns") } ?: Pronouns.NONE
+        val pronouns = Pronouns.entries.find { it.name == getString("pronouns") } ?: Pronouns.NONE
         return UserProfile(
-            name = snapshot.getString("name")?.trim().orEmpty().ifBlank { fallbackName },
-            bio = snapshot.getString("bio").orEmpty(),
+            name = getString("name")?.trim().orEmpty().ifBlank { fallbackName },
+            bio = getString("bio").orEmpty(),
             favoriteIds = ids,
-            location = snapshot.getString("location").orEmpty(),
-            website = snapshot.getString("website").orEmpty(),
+            location = getString("location").orEmpty(),
+            website = getString("website").orEmpty(),
             pronouns = pronouns,
         )
     }
