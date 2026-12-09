@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.BiblioGames" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="ArcticWindowBase" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.BiblioGames" parent="ArcticWindowBase">
+        <item name="android:windowBackground">@color/arctic_window_background</item>
+        <item name="android:colorBackground">@color/arctic_window_background</item>
+        <item name="android:colorAccent">@color/arctic_accent</item>
+    </style>
 </resources>
