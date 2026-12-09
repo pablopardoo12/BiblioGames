@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -80,7 +81,12 @@ fun LibraryScreen(
                     EmptyMessage("No tienes juegos en esta categoría.")
                 }
 
-                else -> LazyColumn(
+                // Diseño adaptativo: cada fila mide al menos 360 dp.
+                // En un móvil en vertical cabe 1 columna (igual que una lista);
+                // en horizontal o en tablet caben 2 o más, y las filas no se estiran.
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 360.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
