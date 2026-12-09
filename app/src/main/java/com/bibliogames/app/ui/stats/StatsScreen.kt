@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,47 +55,56 @@ fun StatsScreen(
             return@ScreenScaffold
         }
 
-        Column(
+        // Diseño adaptativo: el Box centra el contenido y la Column no pasa de 640 dp,
+        // así en horizontal o en tablet las tarjetas no se estiran de lado a lado.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(padding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            uiState.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-                return@Column
-            }
-
-            SummaryRow(uiState)
-
-            SectionCard(title = "Juegos por género") {
-                if (uiState.gamesByGenre.isEmpty()) {
-                    EmptyText("Todavía no hay géneros que mostrar")
-                } else {
-                    GenreBarChart(uiState.gamesByGenre)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                uiState.error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                    return@Column
                 }
-            }
 
-            SectionCard(title = "Distribución de notas") {
-                if (uiState.ratingDistribution.values.all { it == 0 }) {
-                    EmptyText("Puntúa algún juego para ver tus notas")
-                } else {
-                    RatingBarChart(uiState.ratingDistribution)
+                SummaryRow(uiState)
+
+                SectionCard(title = "Juegos por género") {
+                    if (uiState.gamesByGenre.isEmpty()) {
+                        EmptyText("Todavía no hay géneros que mostrar")
+                    } else {
+                        GenreBarChart(uiState.gamesByGenre)
+                    }
                 }
-            }
 
-            if (uiState.topRated.isNotEmpty()) {
-                SectionCard(title = "Tus mejor valorados") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        uiState.topRated.forEachIndexed { index, entry ->
-                            TopRatedRow(position = index + 1, entry = entry)
+                SectionCard(title = "Distribución de notas") {
+                    if (uiState.ratingDistribution.values.all { it == 0 }) {
+                        EmptyText("Puntúa algún juego para ver tus notas")
+                    } else {
+                        RatingBarChart(uiState.ratingDistribution)
+                    }
+                }
+
+                if (uiState.topRated.isNotEmpty()) {
+                    SectionCard(title = "Tus mejor valorados") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            uiState.topRated.forEachIndexed { index, entry ->
+                                TopRatedRow(position = index + 1, entry = entry)
+                            }
                         }
                     }
                 }
-            }
-        }
+            } // fin de la Column
+        } // fin del Box
     }
 }
 
@@ -286,4 +295,3 @@ private fun TopRatedRow(position: Int, entry: LibraryEntry) {
         )
     }
 }
-
