@@ -2,4 +2,6 @@
 <resources>
     <color name="arctic_window_background">#F0F7FF</color>
     <color name="arctic_accent">#00647D</color>
+    <color name="arctic_logo">#A5E4F9</color>
+    <color name="arctic_logo_background">#111B24</color>
 </resources>
