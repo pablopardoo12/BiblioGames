@@ -4,22 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextOverflow
-import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,13 +22,19 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,22 +44,27 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import com.bibliogames.app.R
 import com.bibliogames.app.data.model.LibraryEntry
 import com.bibliogames.app.data.model.PlayStatus
 import com.bibliogames.app.data.repository.Pronouns
+import com.bibliogames.app.ui.components.CatalogMessage
+import com.bibliogames.app.ui.components.GameCover
+import com.bibliogames.app.ui.components.LoadingMessage
 import com.bibliogames.app.ui.components.ScreenScaffold
+import com.bibliogames.app.ui.components.StatusBadge
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 fun ProfileScreen(
-    onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit,
     onSettingsClick: () -> Unit,
     onGameClick: (Int) -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
@@ -130,7 +132,7 @@ fun ProfileScreen(
     }
     ScreenScaffold(
         title = "Perfil",
-        onBack = onBack,
+        bottomBar = bottomBar,
         actions = {
             IconButton(onClick = onSettingsClick) {
                 Icon(painterResource(R.drawable.ic_settings), contentDescription = "Configuración")
@@ -148,31 +150,20 @@ fun ProfileScreen(
                     ProfileHeader(uiState, onEdit = { viewModel.edit(ProfileEditor.IDENTITY) },
                         onPhoto = { photoMenu = true })
                 }
-                if (uiState.profileLoading) item { Text("Cargando perfil…") }
-                if (uiState.saving && uiState.editor == null) item { Text("Esperando la confirmación de Firebase…") }
+                if (uiState.profileLoading) item { LoadingMessage("Cargando perfil…") }
+                if (uiState.saving && uiState.editor == null) item { LoadingMessage("Guardando los cambios…") }
                 if (uiState.editor == null && uiState.editError != null) item {
                     Text(uiState.editError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
                 if (uiState.profileError) item {
-                    Text("No se pudo cargar el perfil.", color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = viewModel::retry) { Text("Reintentar") }
+                    CatalogMessage("No se pudo cargar el perfil.", R.drawable.ic_profile, onRetry = viewModel::retry, error = true)
                 }
                 when {
                     uiState.isLoading -> item {
-                        Row(
-                            modifier = Modifier.padding(vertical = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(24.dp))
-                            Text("Cargando biblioteca…")
-                        }
+                        LoadingMessage("Cargando biblioteca…")
                     }
                     uiState.error != null -> item {
-                        Column {
-                            Text(uiState.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = viewModel::retry) { Text("Reintentar") }
-                        }
+                        CatalogMessage(uiState.error.orEmpty(), R.drawable.ic_library, onRetry = viewModel::retry, error = true)
                     }
                     else -> {
                         item { LibraryCounts(uiState) }
@@ -195,10 +186,10 @@ fun ProfileScreen(
                         }
                         if (activity.isEmpty()) {
                             item {
-                                Text(
+                                CatalogMessage(
                                     if (reviewsOnly && uiState.entries.isNotEmpty()) "Todavía no has puntuado ni reseñado juegos."
                                     else "Cuando añadas tu primer juego a la biblioteca, aparecerá aquí.",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    icon = R.drawable.ic_library,
                                 )
                             }
                         }
@@ -215,75 +206,71 @@ fun ProfileScreen(
 @Composable
 private fun ProfileHeader(state: ProfileUiState, onEdit: () -> Unit, onPhoto: () -> Unit) {
     val userName = state.profile.name
-    val initials = userName.split(Regex("\\s+")).take(2).joinToString("") { word ->
+    val initials = userName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { word ->
         word.substring(0, word.offsetByCodePoints(0, 1)).uppercase()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(72.dp).clearAndSetSemantics {},
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(initials, style = MaterialTheme.typography.headlineSmall)
-                    state.photo?.let { photo ->
-                        AsyncImage(model = photo, contentDescription = null, modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop)
+                Surface(
+                    modifier = Modifier.size(80.dp).clearAndSetSemantics {},
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(initials, style = MaterialTheme.typography.headlineSmall)
+                        state.photo?.let { photo ->
+                            AsyncImage(model = photo, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop)
+                        }
+                    }
+                }
+                Column {
+                    Text(userName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    if (state.profile.pronouns != Pronouns.NONE) {
+                        Text(state.profile.pronouns.label, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            Column {
-                Text(userName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                if (state.profile.pronouns != Pronouns.NONE) {
-                    Text(state.profile.pronouns.label, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            if (state.profile.bio.isNotBlank()) Text(state.profile.bio, style = MaterialTheme.typography.bodyMedium)
+            // Ubicación y web, si el usuario las ha rellenado en Configuración.
+            val details = listOf(state.profile.location, state.profile.website).filter { it.isNotBlank() }
+            if (details.isNotEmpty()) {
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onEdit, enabled = !state.profileLoading && !state.profileError && !state.saving) { Text("Editar perfil") }
+                TextButton(onClick = onPhoto, enabled = !state.photoBusy) { Text(if (state.photoBusy) "Guardando…" else "Cambiar foto") }
+            }
+            state.photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        if (state.profile.bio.isNotBlank()) Text(state.profile.bio, style = MaterialTheme.typography.bodyMedium)
-        // Ubicación y web, si el usuario las ha rellenado en Configuración.
-        val details = listOf(state.profile.location, state.profile.website).filter { it.isNotBlank() }
-        if (details.isNotEmpty()) {
-            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onEdit, enabled = !state.profileLoading && !state.profileError && !state.saving) { Text("Editar perfil") }
-            TextButton(onClick = onPhoto, enabled = !state.photoBusy) { Text(if (state.photoBusy) "Guardando…" else "Cambiar foto") }
-        }
-        state.photoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
 @Composable
 private fun LibraryCounts(state: ProfileUiState) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-            LibraryCount("Jugados", state.count(PlayStatus.PLAYED), Modifier.weight(1f))
-            LibraryCount("Jugando", state.count(PlayStatus.PLAYING), Modifier.weight(1f))
-            LibraryCount("Pendientes", state.count(PlayStatus.PENDING), Modifier.weight(1f))
-        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LibraryCount("Jugados", state.count(PlayStatus.PLAYED), Modifier.weight(1f))
+        LibraryCount("Jugando", state.count(PlayStatus.PLAYING), Modifier.weight(1f))
+        LibraryCount("Pendientes", state.count(PlayStatus.PENDING), Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun LibraryCount(label: String, count: Int, modifier: Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(label, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(vertical = 12.dp).semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(count.toString(), style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -292,7 +279,7 @@ private fun ActivityEntry(entry: LibraryEntry, featured: Boolean, onClick: () ->
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         if (featured) {
             if (!entry.imageUrl.isNullOrBlank()) {
-                GameArtwork(entry.imageUrl, Modifier.fillMaxWidth().aspectRatio(2.2f))
+                GameCover(entry.imageUrl, Modifier.fillMaxWidth().aspectRatio(2.2f))
             }
             ActivityCaption(entry, Modifier.padding(16.dp))
         } else {
@@ -301,49 +288,26 @@ private fun ActivityEntry(entry: LibraryEntry, featured: Boolean, onClick: () ->
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GameArtwork(entry.imageUrl, Modifier.size(80.dp, 56.dp).clip(MaterialTheme.shapes.small))
+                GameCover(entry.imageUrl, Modifier.size(80.dp, 56.dp).clip(MaterialTheme.shapes.small))
                 ActivityCaption(entry, Modifier.weight(1f))
             }
         }
     }
 }
 
-@Composable
-private fun GameArtwork(imageUrl: String?, modifier: Modifier) {
-    SubcomposeAsyncImage(
-        model = imageUrl,
-        contentDescription = null,
-        modifier = modifier,
-        contentScale = ContentScale.Crop,
-        error = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("Sin imagen", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        },
-    )
-}
 
 @Composable
 private fun ActivityCaption(entry: LibraryEntry, modifier: Modifier) {
-    val status = when (entry.status) {
-        PlayStatus.PLAYED -> "Jugado"
-        PlayStatus.PLAYING -> "Jugando"
-        PlayStatus.PENDING -> "Pendiente"
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             entry.gameName.ifBlank { "Juego sin título" },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         val date = if (entry.updatedAt > 0) DateFormat.getDateInstance().format(Date(entry.updatedAt)) else null
-        Text(
-            if (date == null) status else "$status · $date",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StatusBadge(entry.status)
+        if (date != null) Text(date, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         entry.rating?.let { rating ->
             Text("★ ${rating.toString().removeSuffix(".0")}/5", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary)
@@ -362,7 +326,7 @@ private fun FavoriteShelf(state: ProfileUiState, onGameClick: (Int) -> Unit, onE
             TextButton(onClick = onEdit, enabled = !state.saving) { Text(if (state.favorites.isEmpty()) "Elegir" else "Editar") }
         }
         if (state.favorites.isEmpty()) {
-            Text("Elige hasta cuatro juegos de tu biblioteca.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CatalogMessage("Elige hasta cuatro juegos de tu biblioteca.", R.drawable.ic_star)
         } else BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns = if (maxWidth < 380.dp) 2 else 4
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,9 +334,9 @@ private fun FavoriteShelf(state: ProfileUiState, onGameClick: (Int) -> Unit, onE
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { entry ->
                             Card(onClick = { onGameClick(entry.gameId) }, modifier = Modifier.weight(1f)) {
-                                GameArtwork(entry.imageUrl, Modifier.fillMaxWidth().aspectRatio(0.85f))
+                                GameCover(entry.imageUrl, Modifier.fillMaxWidth().aspectRatio(1f))
                                 Text(entry.gameName.ifBlank { "Juego sin título" }, Modifier.padding(8.dp),
-                                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

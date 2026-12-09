@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,8 +19,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -37,7 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,8 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bibliogames.app.BuildConfig
+import com.bibliogames.app.R
 import com.bibliogames.app.data.repository.Pronouns
 import com.bibliogames.app.data.repository.ThemeMode
+import com.bibliogames.app.ui.components.CatalogMessage
+import com.bibliogames.app.ui.components.LoadingMessage
 import com.bibliogames.app.ui.components.ScreenScaffold
 
 /** Diálogos que puede abrir la pantalla. Es un enum para poder guardarlo con rememberSaveable. */
@@ -106,25 +113,16 @@ fun SettingsScreen(
             ) {
                 when {
                     uiState.loading -> item {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(24.dp))
-                            Text("Cargando configuración…")
-                        }
+                        LoadingMessage("Cargando configuración…")
                     }
 
                     uiState.loadError -> item {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("No se pudo cargar tu perfil.", color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = viewModel::load) { Text("Reintentar") }
-                        }
+                        CatalogMessage("No se pudo cargar tu perfil.", R.drawable.ic_profile, onRetry = viewModel::load, error = true)
                     }
 
                     else -> {
                         // ---------- Cuenta ----------
+                        item { SectionHeader("Cuenta", R.drawable.ic_profile) }
                         item { SignedInBanner(uiState.saved.name) }
                         item { SettingRow("Correo electrónico", value = uiState.email) }
                         item {
@@ -147,7 +145,7 @@ fun SettingsScreen(
                         }
 
                         // ---------- Perfil ----------
-                        item { SectionHeader("Perfil") }
+                        item { SectionHeader("Perfil", R.drawable.ic_profile) }
                         item {
                             ProfileField("Nombre", uiState.form.name, viewModel::onNameChange,
                                 error = uiState.nameError, counter = "${uiState.form.name.trim().length}/60",
@@ -176,13 +174,13 @@ fun SettingsScreen(
                         }
 
                         // ---------- Preferencias ----------
-                        item { SectionHeader("Preferencias") }
+                        item { SectionHeader("Preferencias", R.drawable.ic_settings) }
                         item {
                             SettingRow("Tema", value = themeMode.label, onClick = { dialog = SettingsDialog.THEME })
                         }
 
                         // ---------- Acerca de ----------
-                        item { SectionHeader("Acerca de") }
+                        item { SectionHeader("Acerca de", R.drawable.ic_book_game) }
                         item {
                             // Requisito del plan gratuito de RAWG: citar la fuente con un enlace a su web.
                             SettingRow(
@@ -258,21 +256,25 @@ fun SettingsScreen(
 @Composable
 private fun SignedInBanner(name: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text("Sesión iniciada como ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text("Sesión iniciada como", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        title.uppercase(),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+private fun SectionHeader(title: String, icon: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 /**
@@ -292,6 +294,7 @@ private fun SettingRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
