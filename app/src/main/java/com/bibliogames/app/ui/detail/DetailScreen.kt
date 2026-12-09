@@ -1,42 +1,43 @@
-
 package com.bibliogames.app.ui.detail
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.bibliogames.app.data.model.PlayStatus
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.bibliogames.app.data.model.Game
+import com.bibliogames.app.data.model.PlayStatus
 import com.bibliogames.app.ui.components.ScreenScaffold
 
 @Composable
@@ -91,92 +92,55 @@ fun DetailScreen(
             }
 
             // Mostramos la información del videojuego.
+            // Diseño adaptativo: medimos el ancho disponible con BoxWithConstraints.
+            // - Menos de 600 dp (móvil en vertical): todo en una columna.
+            // - 600 dp o más (móvil en horizontal o tablet): dos columnas.
             game != null -> {
-                Column(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-
-                    // Imagen del videojuego.
-                    AsyncImage(
-                        model = game.imageUrl,
-                        contentDescription = game.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-
-                    // Nombre del videojuego.
-                    Text(
-                        text = game.name,
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-
-                    // Puntuación de RAWG.
-                    Text(
-                        text = game.rating?.let { "RAWG · ★ $it / 5" }
-                            ?: "Sin puntuación",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    HorizontalDivider()
-
-                    LibraryEditor(uiState, viewModel::save)
-                    HorizontalDivider()
-
-                    // Fecha de lanzamiento.
-                    Text(
-                        text = "Fecha de lanzamiento",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Text(
-                        text = game.released ?: "Desconocida",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    // Géneros.
-                    Text(
-                        text = "Géneros",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Text(
-                        text = game.genres.joinToString(", ")
-                            .ifBlank { "No disponibles" }
-                    )
-
-                    // Plataformas.
-                    Text(
-                        text = "Plataformas",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Text(
-                        text = game.platforms.joinToString(", ")
-                            .ifBlank { "No disponibles" }
-                    )
-
-                    HorizontalDivider()
-
-                    // Descripción del videojuego.
-                    Text(
-                        text = "Descripción",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Text(
-                        text = game.description
-                            ?: "No hay descripción disponible.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    if (maxWidth < 600.dp) {
+                        // Pantalla estrecha: una sola columna con scroll.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            GameHeader(game)
+                            HorizontalDivider()
+                            GameInfo(game, uiState, viewModel::save)
+                        }
+                    } else {
+                        // Pantalla ancha: imagen a la izquierda, información a la derecha.
+                        // Cada columna tiene su propio scroll.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                GameHeader(game)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                GameInfo(game, uiState, viewModel::save)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -192,6 +156,93 @@ fun DetailScreen(
             }
         }
     }
+}
+
+/** Imagen, nombre y puntuación de RAWG del videojuego. */
+@Composable
+private fun GameHeader(game: Game) {
+    // Imagen del videojuego.
+    AsyncImage(
+        model = game.imageUrl,
+        contentDescription = game.name,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+    )
+
+    // Nombre del videojuego.
+    Text(
+        text = game.name,
+        style = MaterialTheme.typography.headlineMedium
+    )
+
+    // Puntuación de RAWG.
+    Text(
+        text = game.rating?.let { "RAWG · ★ $it / 5" }
+            ?: "Sin puntuación",
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+/** Biblioteca del usuario, datos del juego y descripción. */
+@Composable
+private fun GameInfo(
+    game: Game,
+    state: DetailUiState,
+    save: (PlayStatus, Float?, String) -> Unit,
+) {
+    LibraryEditor(state, save)
+    HorizontalDivider()
+
+    // Fecha de lanzamiento.
+    Text(
+        text = "Fecha de lanzamiento",
+        style = MaterialTheme.typography.titleMedium
+    )
+
+    Text(
+        text = game.released ?: "Desconocida",
+        style = MaterialTheme.typography.bodyMedium
+    )
+
+    // Géneros.
+    Text(
+        text = "Géneros",
+        style = MaterialTheme.typography.titleMedium
+    )
+
+    Text(
+        text = game.genres.joinToString(", ")
+            .ifBlank { "No disponibles" }
+    )
+
+    // Plataformas.
+    Text(
+        text = "Plataformas",
+        style = MaterialTheme.typography.titleMedium
+    )
+
+    Text(
+        text = game.platforms.joinToString(", ")
+            .ifBlank { "No disponibles" }
+    )
+
+    HorizontalDivider()
+
+    // Descripción del videojuego.
+    Text(
+        text = "Descripción",
+        style = MaterialTheme.typography.titleLarge
+    )
+
+    Text(
+        text = game.description
+            ?: "No hay descripción disponible.",
+        style = MaterialTheme.typography.bodyMedium
+    )
 }
 
 @Composable
